@@ -381,23 +381,48 @@ class extends Component
         </div>
 
         <div class="px-4 pb-4 sm:px-5" wire:loading.class="opacity-60 transition-opacity">
-            <flux:table :paginate="$this->urls" class="table-auto" pagination:class="pt-4">
+            <flux:table :paginate="$this->urls" class="w-full table-fixed" pagination:class="pt-4">
                 <flux:table.columns>
-                    <flux:table.column sortable :sorted="$sortBy === 'id'" :direction="$sortDirection" wire:click="sort('id')">
+                    <flux:table.column
+                        sortable
+                        :sorted="$sortBy === 'id'"
+                        :direction="$sortDirection"
+                        wire:click="sort('id')"
+                        class="sm:w-40 xl:w-44 px-2!"
+                    >
                         Short Link
                     </flux:table.column>
-                    <flux:table.column>Destination</flux:table.column>
-                    <flux:table.column>Created By</flux:table.column>
-                    <flux:table.column sortable :sorted="$sortBy === 'redirect_count'" :direction="$sortDirection" wire:click="sort('redirect_count')" align="end">
+                    <flux:table.column class="hidden sm:table-cell px-2!">Destination</flux:table.column>
+                    <flux:table.column class="hidden md:table-cell md:w-40 xl:w-48 px-2!">Created By</flux:table.column>
+                    <flux:table.column
+                        sortable
+                        :sorted="$sortBy === 'redirect_count'"
+                        :direction="$sortDirection"
+                        wire:click="sort('redirect_count')"
+                        align="end"
+                        class="hidden sm:table-cell sm:w-24 px-2!"
+                    >
                         Redirects
                     </flux:table.column>
-                    <flux:table.column sortable :sorted="$sortBy === 'created_at'" :direction="$sortDirection" wire:click="sort('created_at')">
+                    <flux:table.column
+                        sortable
+                        :sorted="$sortBy === 'created_at'"
+                        :direction="$sortDirection"
+                        wire:click="sort('created_at')"
+                        class="hidden lg:table-cell lg:w-26 xl:w-28 px-2!"
+                    >
                         Created
                     </flux:table.column>
-                    <flux:table.column sortable :sorted="$sortBy === 'last_redirected_at'" :direction="$sortDirection" wire:click="sort('last_redirected_at')">
+                    <flux:table.column
+                        sortable
+                        :sorted="$sortBy === 'last_redirected_at'"
+                        :direction="$sortDirection"
+                        wire:click="sort('last_redirected_at')"
+                        class="hidden lg:table-cell lg:w-28 xl:w-32 px-2!"
+                    >
                         Last Used
                     </flux:table.column>
-                    <flux:table.column align="end">Actions</flux:table.column>
+                    <flux:table.column align="end" class="w-[100px] sm:w-[108px] px-2!">Actions</flux:table.column>
                 </flux:table.columns>
 
                 <flux:table.rows>
@@ -411,32 +436,42 @@ class extends Component
                             $creatorEmail = $url->user->email ?? '';
                         @endphp
                         <flux:table.row :key="$url->id">
-                            <flux:table.cell>
-                                <div class="flex items-center gap-2" x-data="{ copied: false }">
-                                    <a
-                                        href="{{ route('urls.edit', $url) }}"
-                                        class="group inline-flex items-center font-mono text-sm font-semibold text-zinc-900 hover:text-[#008A32] dark:text-white dark:hover:text-[#22d363]"
-                                    >
-                                        <span class="text-zinc-400 font-normal dark:text-zinc-500">/</span>{{ $url->id }}
-                                    </a>
+                            <flux:table.cell class="px-2! overflow-hidden">
+                                <div class="flex min-w-0 flex-col gap-0.5">
+                                    <div class="flex min-w-0 items-center gap-1.5" x-data="{ copied: false }">
+                                        <flux:tooltip content="{{ $fullShortUrl }}" class="min-w-0 max-w-full">
+                                            <a
+                                                href="{{ route('urls.edit', $url) }}"
+                                                class="block max-w-full truncate font-mono text-sm font-semibold text-zinc-900 hover:text-[#008A32] dark:text-white dark:hover:text-[#22d363]"
+                                            >
+                                                <span class="font-normal text-zinc-400 dark:text-zinc-500">/</span>{{ $url->id }}
+                                            </a>
+                                        </flux:tooltip>
 
-                                    <flux:tooltip content="Copy short URL">
-                                        <flux:button
-                                            type="button"
-                                            size="xs"
-                                            variant="ghost"
-                                            square
-                                            aria-label="Copy {{ $fullShortUrl }}"
-                                            x-on:click="navigator.clipboard?.writeText(@js($fullShortUrl)); copied = true; setTimeout(() => copied = false, 1800)"
-                                        >
-                                            <flux:icon.clipboard-document variant="micro" x-show="!copied" />
-                                            <flux:icon.check variant="micro" class="text-[#008A32] dark:text-[#22d363]" x-show="copied" x-cloak />
-                                        </flux:button>
-                                    </flux:tooltip>
+                                        <flux:tooltip content="Copy short URL">
+                                            <flux:button
+                                                type="button"
+                                                size="xs"
+                                                variant="ghost"
+                                                square
+                                                class="shrink-0"
+                                                aria-label="Copy {{ $fullShortUrl }}"
+                                                x-on:click="navigator.clipboard?.writeText(@js($fullShortUrl)); copied = true; setTimeout(() => copied = false, 1800)"
+                                            >
+                                                <flux:icon.clipboard-document variant="micro" x-show="!copied" />
+                                                <flux:icon.check variant="micro" class="text-[#008A32] dark:text-[#22d363]" x-show="copied" x-cloak />
+                                            </flux:button>
+                                        </flux:tooltip>
+                                    </div>
+
+                                    <div class="flex items-center gap-1.5 text-xs text-zinc-500 sm:hidden dark:text-zinc-400">
+                                        <span class="truncate">{{ $host }}{{ $path }}</span>
+                                        <span class="shrink-0 font-mono tabular-nums text-zinc-400">&middot; {{ number_format($url->redirect_count) }}</span>
+                                    </div>
                                 </div>
                             </flux:table.cell>
 
-                            <flux:table.cell class="max-w-[18rem] xl:max-w-[24rem]">
+                            <flux:table.cell class="hidden sm:table-cell px-2! overflow-hidden">
                                 <div class="flex min-w-0 flex-col gap-1 overflow-hidden">
                                     <flux:tooltip content="{{ $url->long_url }}" class="block min-w-0 max-w-full">
                                         <a
@@ -450,35 +485,35 @@ class extends Component
                                     </flux:tooltip>
 
                                     @if ($hasUtm)
-                                        <div class="flex flex-wrap items-center gap-1">
+                                        <div class="flex flex-wrap items-center gap-1 whitespace-normal">
                                             @if (filled($url->utm_campaign))
-                                                <flux:badge size="sm" color="green" icon="tag">{{ $url->utm_campaign }}</flux:badge>
+                                                <flux:badge size="sm" color="green" icon="tag" class="max-w-full truncate">{{ $url->utm_campaign }}</flux:badge>
                                             @endif
                                             @if (filled($url->utm_source))
-                                                <flux:badge size="sm" color="zinc">{{ $url->utm_source }}</flux:badge>
+                                                <flux:badge size="sm" color="zinc" class="max-w-full truncate">{{ $url->utm_source }}</flux:badge>
                                             @endif
                                             @if (filled($url->utm_medium))
-                                                <flux:badge size="sm" color="zinc">{{ $url->utm_medium }}</flux:badge>
+                                                <flux:badge size="sm" color="zinc" class="max-w-full truncate">{{ $url->utm_medium }}</flux:badge>
                                             @endif
                                         </div>
                                     @endif
                                 </div>
                             </flux:table.cell>
 
-                            <flux:table.cell>
+                            <flux:table.cell class="hidden md:table-cell px-2! overflow-hidden">
                                 @if ($creatorEmail || $creatorName)
-                                    <div class="flex flex-col leading-tight">
+                                    <div class="flex min-w-0 flex-col leading-tight">
                                         @if ($creatorName)
-                                            <span class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ $creatorName }}</span>
+                                            <span class="truncate text-sm font-medium text-zinc-800 dark:text-zinc-200" title="{{ $creatorName }}">{{ $creatorName }}</span>
                                         @endif
-                                        <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $creatorEmail }}</span>
+                                        <span class="truncate text-xs text-zinc-500 dark:text-zinc-400" title="{{ $creatorEmail }}">{{ $creatorEmail }}</span>
                                     </div>
                                 @else
                                     <span class="text-xs text-zinc-400">—</span>
                                 @endif
                             </flux:table.cell>
 
-                            <flux:table.cell align="end">
+                            <flux:table.cell align="end" class="hidden sm:table-cell px-2!">
                                 <span @class([
                                     'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums',
                                     'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' => $url->redirect_count > 0,
@@ -488,26 +523,26 @@ class extends Component
                                 </span>
                             </flux:table.cell>
 
-                            <flux:table.cell class="text-sm text-zinc-600 dark:text-zinc-400">
+                            <flux:table.cell class="hidden lg:table-cell px-2! text-xs xl:text-sm text-zinc-600 dark:text-zinc-400">
                                 {{ Carbon::parse($url->created_at)->format('M j, Y') }}
                             </flux:table.cell>
 
-                            <flux:table.cell class="text-sm text-zinc-600 dark:text-zinc-400">
+                            <flux:table.cell class="hidden lg:table-cell px-2! overflow-hidden text-xs xl:text-sm text-zinc-600 dark:text-zinc-400">
                                 @if ($url->last_redirected_at)
-                                    <flux:tooltip content="{{ Carbon::parse($url->last_redirected_at)->format('M j, Y g:i A') }}">
-                                        <span>{{ Carbon::parse($url->last_redirected_at)->diffForHumans() }}</span>
+                                    <flux:tooltip content="{{ Carbon::parse($url->last_redirected_at)->format('M j, Y g:i A') }}" class="block max-w-full">
+                                        <span class="block truncate">{{ Carbon::parse($url->last_redirected_at)->diffForHumans() }}</span>
                                     </flux:tooltip>
                                 @else
                                     <span class="text-zinc-400 dark:text-zinc-500">Never</span>
                                 @endif
                             </flux:table.cell>
 
-                            <flux:table.cell align="end">
-                                <div class="inline-flex items-center justify-end gap-1">
+                            <flux:table.cell align="end" class="px-2!">
+                                <div class="inline-flex items-center justify-end gap-0.5">
                                     <flux:tooltip content="Preview QR code">
                                         <flux:button
                                             type="button"
-                                            size="sm"
+                                            size="xs"
                                             variant="ghost"
                                             square
                                             icon="qr-code"
@@ -518,7 +553,7 @@ class extends Component
 
                                     <flux:tooltip content="Edit link">
                                         <flux:button
-                                            size="sm"
+                                            size="xs"
                                             variant="ghost"
                                             square
                                             icon="pencil-square"
@@ -528,7 +563,7 @@ class extends Component
                                     </flux:tooltip>
 
                                     <flux:dropdown position="bottom" align="end">
-                                        <flux:button size="sm" variant="ghost" square icon="ellipsis-horizontal" aria-label="More actions for {{ $url->id }}" />
+                                        <flux:button size="xs" variant="ghost" square icon="ellipsis-horizontal" aria-label="More actions for {{ $url->id }}" />
 
                                         <flux:menu>
                                             <flux:menu.item
