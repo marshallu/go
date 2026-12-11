@@ -2,27 +2,26 @@
 
 namespace App\Listeners;
 
+use App\Jobs\SendSlackLoginNotification;
 use Illuminate\Auth\Events\Login;
-use Illuminate\Support\Facades\Http;
 
 class SendSlackNotificationOnLogin
 {
-    /**
-     * Handle the event.
-     */
     public function handle(Login $event): void
     {
+        $webhookUrl = config('services.slack.webhook_url');
+
+        if (! is_string($webhookUrl) || $webhookUrl === '') {
+            return;
+        }
+
         $user = $event->user;
-        $timestamp = now()->toDateTimeString();
 
-        $message = "*New Login Detected*\n".
-                   "👤 *User:* {$user->name} ({$user->email})\n".
-                   "⏰ *Time:* {$timestamp}\n".
-                   '🔍 *IP Address:* '.request()->ip();
-
-        Http::post(config('services.slack.webhook_url'), [
-            'text' => $message,
-            'mrkdwn' => true, // Enables Slack markdown formatting
-        ]);
+        SendSlackLoginNotification::dispatchAfterResponse(
+            userName: (string) $user->name,
+            userEmail: (string) $user->email,
+            timestamp: now()->toDateTimeString(),
+            ipAddress: request()->ip(),
+        );
     }
 }

@@ -31,9 +31,20 @@ Route::get('/auth/callback', function () {
     return redirect('/');
 });
 
-Route::get('/{url}', function (Url $url) {
-    $url->increment('redirect_count');
-    $url->update(['last_redirected_at' => now()]);
+Route::get('/{url}', function (string $url) {
+    $longUrl = Url::resolveRedirectUrl($url);
 
-    return redirect($url->long_url);
-})->name('site.redirect');
+    if ($longUrl === null) {
+        abort(404);
+    }
+
+    $redirectedAt = now();
+
+    defer(function () use ($url, $redirectedAt): void {
+        Url::query()
+            ->whereKey($url)
+            ->increment('redirect_count', 1, ['last_redirected_at' => $redirectedAt]);
+    });
+
+    return redirect($longUrl);
+})->withoutMiddleware(['web'])->name('site.redirect');

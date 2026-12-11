@@ -2,6 +2,8 @@
 
 use App\Models\Url;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 test('visiting short url redirects to long url', function () {
     $url = Url::factory()->create([
@@ -12,6 +14,63 @@ test('visiting short url redirects to long url', function () {
     $response = $this->get('/test12');
 
     $response->assertRedirect('https://www.marshall.edu/admissions');
+});
+
+test('redirect response does not start a session or set cookies', function () {
+    Url::factory()->create([
+        'id' => 'nocook',
+        'long_url' => 'https://www.marshall.edu/admissions',
+    ]);
+
+    $response = $this->get('/nocook');
+
+    $response->assertRedirect('https://www.marshall.edu/admissions');
+    expect($response->headers->getCookies())->toBeEmpty();
+});
+
+test('cached redirect avoids database reads and updates stats in a single query', function () {
+    $url = Url::factory()->create([
+        'id' => 'cached',
+        'long_url' => 'https://www.marshall.edu/admissions',
+        'redirect_count' => 1,
+    ]);
+
+    $this->get('/cached')->assertRedirect('https://www.marshall.edu/admissions');
+
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = strtolower($query->sql);
+    });
+
+    $this->get('/cached')->assertRedirect('https://www.marshall.edu/admissions');
+
+    $selects = array_filter($queries, fn (string $sql) => str_starts_with($sql, 'select'));
+    $updates = array_filter($queries, fn (string $sql) => str_starts_with($sql, 'update'));
+
+    expect($selects)->toBeEmpty();
+    expect($updates)->toHaveCount(1);
+    expect($url->fresh()->redirect_count)->toBe(3);
+});
+
+test('redirect cache invalidates when a url is updated or deleted', function () {
+    $url = Url::factory()->create([
+        'id' => 'inval1',
+        'long_url' => 'https://www.marshall.edu/old',
+    ]);
+
+    $this->get('/inval1')->assertRedirect('https://www.marshall.edu/old');
+
+    $url->update(['long_url' => 'https://www.marshall.edu/new']);
+    $this->get('/inval1')->assertRedirect('https://www.marshall.edu/new');
+
+    $url->delete();
+    $this->get('/inval1')->assertNotFound();
+});
+
+test('missing short url does not populate the redirect cache', function () {
+    $this->get('/notfnd')->assertNotFound();
+
+    expect(Cache::has(Url::redirectCacheKey('notfnd')))->toBeFalse();
 });
 
 test('visiting short url increments redirect count', function () {
