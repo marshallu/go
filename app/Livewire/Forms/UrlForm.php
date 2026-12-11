@@ -160,12 +160,12 @@ class UrlForm extends Form
         }
     }
 
+    private static ?string $logoSvgMarkup = null;
+
     public static function createQrCode(string $url, string $id, string $foregroundColor): void
     {
         $disk = Storage::disk('public');
         $path = 'qr_codes/'.$id.'.svg';
-
-        $disk->delete($path);
 
         $writer = new SvgWriter;
 
@@ -190,13 +190,15 @@ class UrlForm extends Form
 
         $result = $writer->write($qrCode, $qrLogo)->getString();
 
-        $svg_file = file_get_contents(storage_path('icons/m_primary.svg'));
-        $svg_file = str_replace('<?xml version="1.0" encoding="UTF-8"?>', '', $svg_file);
-        $svg_file = str_replace('<svg', '<svg x="$1" y="$2" width="$3" height="$4"', $svg_file);
+        if (self::$logoSvgMarkup === null) {
+            $svgFile = (string) file_get_contents(storage_path('icons/m_primary.svg'));
+            $svgFile = str_replace('<?xml version="1.0" encoding="UTF-8"?>', '', $svgFile);
+            self::$logoSvgMarkup = str_replace('<svg', '<svg x="$1" y="$2" width="$3" height="$4"', $svgFile);
+        }
 
         $result = preg_replace(
             '/<image x="([\d]+)" y="([\d]+)" width="([\d]+)" height="([\d]+)".*\/>/',
-            $svg_file,
+            self::$logoSvgMarkup,
             $result
         );
 

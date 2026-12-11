@@ -2,6 +2,7 @@
 
 use App\Models\Url;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 
 test('non-administrators only see their own URLs on the index', function () {
@@ -157,4 +158,20 @@ test('qr preview and delete confirmation enforce url authorization', function ()
         ->assertSet('deletingId', null);
 
     expect(Url::find('own123'))->toBeNull();
+});
+
+test('admin user filter caches user list and invalidates when a user is created', function () {
+    $admin = User::factory()->create(['email' => 'cmccomas@marshall.edu']);
+
+    $this->actingAs($admin);
+
+    Livewire::test('pages::urls.index')->assertOk();
+
+    expect(Cache::has(User::DASHBOARD_USERS_CACHE_KEY))->toBeTrue();
+
+    $newUser = User::factory()->create(['name' => 'Brand New Creator', 'email' => 'newcreator@marshall.edu']);
+
+    expect(Cache::has(User::DASHBOARD_USERS_CACHE_KEY))->toBeFalse();
+
+    Livewire::test('pages::urls.index')->assertSee($newUser->email);
 });

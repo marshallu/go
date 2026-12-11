@@ -29,14 +29,16 @@ class RegenerateQrCodes extends Command
     public function handle(): int
     {
         $disk = Storage::disk('public');
+        $existingFiles = array_flip($disk->files('qr_codes'));
+        $baseUrl = rtrim((string) config('app.url'), '/');
         $regeneratedCount = 0;
 
-        Url::query()->select('id')->lazyById()->each(function (Url $url) use ($disk, &$regeneratedCount): void {
-            if ($disk->exists('qr_codes/'.$url->id.'.svg')) {
+        Url::query()->select('id')->lazyById()->each(function (Url $url) use ($existingFiles, $baseUrl, &$regeneratedCount): void {
+            if (isset($existingFiles['qr_codes/'.$url->id.'.svg'])) {
                 return;
             }
 
-            UrlForm::createQrCode(rtrim(config('app.url'), '/').'/'.$url->id, $url->id, 'green');
+            UrlForm::createQrCode($baseUrl.'/'.$url->id, $url->id, 'green');
             $regeneratedCount++;
         });
 

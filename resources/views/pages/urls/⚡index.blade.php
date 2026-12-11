@@ -5,6 +5,8 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
@@ -228,11 +230,25 @@ class extends Component
         return Url::query()->find($this->deletingId);
     }
 
-    public function with(): array
+    /**
+     * @return Collection<int, User>
+     */
+    #[Computed]
+    public function users(): Collection
     {
-        return [
-            'users' => Gate::allows('super-admin') ? User::orderBy('name', 'asc')->orderBy('email', 'asc')->get() : collect(),
-        ];
+        if (! Gate::allows('super-admin')) {
+            return collect();
+        }
+
+        return Cache::remember(
+            User::DASHBOARD_USERS_CACHE_KEY,
+            now()->addMinutes(10),
+            fn () => User::query()
+                ->select(['id', 'name', 'email'])
+                ->orderBy('name', 'asc')
+                ->orderBy('email', 'asc')
+                ->get()
+        );
     }
 };
 ?>
@@ -341,7 +357,7 @@ class extends Component
                                 placeholder="All creators"
                             >
                                 <flux:select.option value="">All Users</flux:select.option>
-                                @foreach ($users as $user)
+                                @foreach ($this->users as $user)
                                     <flux:select.option value="{{ $user->id }}">{{ $user->name }} ({{ $user->email }})</flux:select.option>
                                 @endforeach
                             </flux:select>

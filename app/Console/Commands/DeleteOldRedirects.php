@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Url;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 class DeleteOldRedirects extends Command
 {
@@ -24,12 +25,30 @@ class DeleteOldRedirects extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
-        $urls = Url::where('last_redirected_at', '<', now()->subYears(2))->get();
+        $cutoff = now()->subYears(2);
+        $deletedCount = 0;
 
-        $urls->each->delete();
+        while (true) {
+            $ids = Url::query()
+                ->where('last_redirected_at', '<', $cutoff)
+                ->limit(500)
+                ->pluck('id');
 
-        $this->info("Cleared {$urls->count()} old redirects.");
+            if ($ids->isEmpty()) {
+                break;
+            }
+
+            $deletedCount += Url::query()->whereIn('id', $ids)->delete();
+
+            foreach ($ids as $id) {
+                Cache::forget(Url::redirectCacheKey((string) $id));
+            }
+        }
+
+        $this->info("Cleared {$deletedCount} old redirects.");
+
+        return self::SUCCESS;
     }
 }
