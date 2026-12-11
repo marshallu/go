@@ -1,130 +1,173 @@
 <?php
 
-use App\Models\Url;
-use Livewire\Component;
 use App\Livewire\Forms\UrlForm;
-use Livewire\Attributes\Title;
+use App\Models\Url;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Attributes\Title;
+use Livewire\Component;
 
 new
 #[Title('Edit URL')]
 class extends Component
 {
     public Url $url;
+
     public UrlForm $form;
 
-	public function mount(Url $url)
+    public function mount(Url $url): void
     {
-		if (! Gate::allows('edit-url', $url)) {
+        if (! Gate::allows('edit-url', $url)) {
             abort(403, 'Unauthorized access.');
         }
 
-		$this->url = $url;
+        $this->url = $url;
 
         $this->form->setUrl($url);
     }
 
-    public function update() {
+    public function update(): void
+    {
         $this->form->update();
+        $this->url->refresh();
 
         Flux::toast(
             heading: 'Changes saved.',
             text: 'The changes to this URL have been saved.',
+            variant: 'success',
         );
     }
 };
 ?>
 
-<div class="max-w-2xl px-6 mx-auto">
-	<flux:breadcrumbs>
-		<flux:breadcrumbs.item href="/">Home</flux:breadcrumbs.item>
-		<flux:breadcrumbs.item>Edit</flux:breadcrumbs.item>
-	</flux:breadcrumbs>
+@php
+    $shortUrl = rtrim((string) config('app.url'), '/') . '/' . $url->id;
+    $qrCodeUrl = Storage::disk('public')->url('qr_codes/' . $url->id . '.svg');
+@endphp
 
-	<div class="mt-8">
-		<flux:heading size="lg" :accent=true>Edit Your Short URL</flux:heading>
-	</div>
+<div class="space-y-6">
+    <div class="space-y-2">
+        <flux:breadcrumbs>
+            <flux:breadcrumbs.item href="{{ route('urls.index') }}">Links Dashboard</flux:breadcrumbs.item>
+            <flux:breadcrumbs.item class="font-mono">/{{ $url->id }}</flux:breadcrumbs.item>
+        </flux:breadcrumbs>
 
-	<div class="mt-8">
-		<flux:input label="Current Shortened URL" value="{{ env('APP_URL') }}/{{ $url->id }}" readonly copyable />
-	</div>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div class="space-y-1">
+                <flux:heading size="xl" level="1" class="tracking-tight">
+                    Edit <span class="font-mono text-[#008A32] dark:text-[#22d363]">/{{ $url->id }}</span>
+                </flux:heading>
+                <flux:subheading>
+                    Update the destination URL or UTM campaign parameters without changing your short link.
+                </flux:subheading>
+            </div>
 
-    <form wire:submit.prevent="update" class="space-y-8">
-		<div class="mt-8">
-			<flux:field>
-				<flux:label>Current full url</flux:label>
+            <flux:button href="{{ route('urls.index') }}" variant="subtle" icon="arrow-left">
+                Back to Dashboard
+            </flux:button>
+        </div>
+    </div>
 
-				<flux:link href="{{ $form->long_url }}" target="_blank">{{ $form->long_url }}</flux:link>
-			</flux:field>
-		</div>
+    <div class="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <form wire:submit.prevent="update" class="space-y-6 lg:col-span-7">
+            <flux:card class="space-y-6 shadow-xs">
+                <div class="space-y-0.5">
+                    <flux:heading size="lg">Destination URL</flux:heading>
+                    <flux:text class="text-sm">Changes take effect immediately for anyone visiting this short link.</flux:text>
+                </div>
 
-		<div>
-			<flux:field>
-				<flux:label>The current QR Code</flux:label>
+                <flux:field>
+                    <flux:label>Destination URL</flux:label>
+                    <flux:input wire:model="form.base_url" icon="globe-alt" placeholder="https://www.marshall.edu" required />
+                    <flux:error name="form.base_url" />
+                    <flux:description>This destination URL is publicly accessible when visitors follow the short link.</flux:description>
+                </flux:field>
 
-				<img src="{{ Storage::disk('public')->url('qr_codes/' . $url->id . '.svg') }}" class="h-40 w-40" />
+                <div class="rounded-lg border border-zinc-200/80 bg-zinc-50 px-3.5 py-2.5 dark:border-white/10 dark:bg-zinc-900/60">
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">Current Resolved URL</div>
+                    <flux:link href="{{ $form->long_url }}" target="_blank" class="mt-1 block break-all font-mono text-xs">
+                        {{ $form->long_url }}
+                    </flux:link>
+                </div>
+            </flux:card>
 
-				<flux:description>Right click and save the QR code to use in your materials.</flux:description>
-			</flux:field>
-		</div>
+            <flux:card class="space-y-6 shadow-xs">
+                <div class="space-y-0.5">
+                    <flux:heading size="lg">Google Campaign URL Data (UTM)</flux:heading>
+                    <flux:text class="text-sm">Optional alphanumeric parameters appended for Google Analytics tracking.</flux:text>
+                </div>
 
-		<flux:separator />
+                <flux:field>
+                    <flux:label>Campaign Name <span class="ms-1.5 font-mono text-xs font-normal text-zinc-400">utm_campaign</span></flux:label>
+                    <flux:input wire:model="form.utm_campaign" placeholder="spring2026" />
+                    <flux:error name="form.utm_campaign" />
+                </flux:field>
 
-		<div>
-			<flux:field>
-				<flux:label>Enter the url that you want to shorten</flux:label>
+                <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <flux:field>
+                        <flux:label>Campaign Source <span class="ms-1.5 font-mono text-xs font-normal text-zinc-400">utm_source</span></flux:label>
+                        <flux:input wire:model="form.utm_source" placeholder="salesforce" />
+                        <flux:error name="form.utm_source" />
+                    </flux:field>
 
-				<flux:input wire:model="form.base_url" placeholder="https://www.marshall.edu" required />
+                    <flux:field>
+                        <flux:label>Campaign Medium <span class="ms-1.5 font-mono text-xs font-normal text-zinc-400">utm_medium</span></flux:label>
+                        <flux:input wire:model="form.utm_medium" placeholder="email" />
+                        <flux:error name="form.utm_medium" />
+                    </flux:field>
+                </div>
+            </flux:card>
 
-				@error('form.base_url') <flux:error name="form.base_url" /> @enderror
+            <div class="flex items-center justify-end">
+                <flux:button variant="primary" type="submit" icon="check">
+                    Update URL
+                </flux:button>
+            </div>
+        </form>
 
-				<flux:description>This will be publicly displayed.</flux:description>
-			</flux:field>
-		</div>
+        <aside class="space-y-6 lg:col-span-5 lg:sticky lg:top-20">
+            <flux:card class="space-y-5 shadow-xs">
+                <div class="flex items-center justify-between">
+                    <flux:heading size="lg">Short Link &amp; QR Code</flux:heading>
+                    <flux:badge size="sm" color="green" class="font-mono tabular-nums">
+                        {{ number_format($url->redirect_count) }} {{ Str::plural('redirect', $url->redirect_count) }}
+                    </flux:badge>
+                </div>
 
-		<flux:separator />
+                <flux:input label="Shortened URL" value="{{ $shortUrl }}" readonly copyable class:input="font-mono text-sm" />
 
-		<div>
-			<flux:heading size="lg">Google Campaign URL Data</flux:heading>
-			<flux:subheading>These fields are optional and are used to track the effectiveness of the shortened URL in Google Analytics.</flux:subheading>
-		</div>
+                <div class="flex flex-col items-center gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-5 dark:border-white/10 dark:bg-zinc-900/50">
+                    <div class="rounded-xl border border-zinc-200 bg-white p-3 shadow-xs dark:border-zinc-700">
+                        <img src="{{ $qrCodeUrl }}" alt="QR code for {{ $shortUrl }}" class="size-44 object-contain" />
+                    </div>
 
-		<div>
-			<flux:field>
-				<flux:label>Campaign Name</flux:label>
+                    <flux:button
+                        variant="filled"
+                        size="sm"
+                        icon="arrow-down-tray"
+                        href="{{ $qrCodeUrl }}"
+                        download="gomarshall-{{ $url->id }}.svg"
+                    >
+                        Download SVG QR Code
+                    </flux:button>
+                </div>
 
-				<flux:input wire:model="form.utm_campaign" />
-
-				@error('form.utm_campaign') <flux:error name="form.utm_campaign" /> @enderror
-
-				<flux:description>The Campaign Name should be a short, but descriptive name for the reason for communication. If you plan to have multiple communications on separate days, you can include the date in MMDDYY format at the end. You should use underscores in place of spaces in this value.</flux:description>
-			</flux:field>
-		</div>
-
-		<div>
-			<flux:field>
-				<flux:label>Campaign Source</flux:label>
-
-				<flux:input wire:model="form.utm_source" />
-
-				@error('form.utm_source') <flux:error name="form.utm_source" /> @enderror
-
-				<flux:description>The Campaign Source value should be either 'salesforce' or the name of the social media service.</flux:description>
-			</flux:field>
-		</div>
-
-		<div>
-			<flux:field>
-				<flux:label>Campaign Medium</flux:label>
-
-				<flux:input wire:model="form.utm_medium" />
-
-				@error('form.utm_medium') <flux:error name="form.utm_medium" /> @enderror
-
-				<flux:description>The Campaign Medium should be 'email' or 'text' if coming from Salesforce or the account username if coming from social media.</flux:description>
-			</flux:field>
-		</div>
-
-		<flux:button variant="primary" type="submit">Update URL</flux:button>
-	</form>
+                <div class="grid grid-cols-2 gap-3 border-t border-zinc-200/80 pt-4 text-xs dark:border-white/10">
+                    <div>
+                        <div class="text-zinc-500 dark:text-zinc-400">Created</div>
+                        <div class="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">
+                            {{ Carbon::parse($url->created_at)->format('M j, Y') }}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-zinc-500 dark:text-zinc-400">Last Used</div>
+                        <div class="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">
+                            {{ $url->last_redirected_at ? Carbon::parse($url->last_redirected_at)->diffForHumans() : 'Never' }}
+                        </div>
+                    </div>
+                </div>
+            </flux:card>
+        </aside>
+    </div>
 </div>

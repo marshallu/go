@@ -83,3 +83,78 @@ test('administrators can search, filter, sort, paginate, and delete URLs', funct
     expect(Url::find('second'))->toBeNull();
     expect(Url::find($first->id))->not->toBeNull();
 });
+
+test('dashboard supports searching by alias or campaign, filtering tabs, and sorting by redirects', function () {
+    $user = User::factory()->create();
+    Url::factory()->create([
+        'id' => 'apply1',
+        'base_url' => 'https://www.marshall.edu/admissions',
+        'long_url' => 'https://www.marshall.edu/admissions?utm_campaign=fall2026',
+        'utm_campaign' => 'fall2026',
+        'redirect_count' => 142,
+        'last_redirected_at' => now()->subDays(2),
+        'user_id' => $user->id,
+    ]);
+    Url::factory()->create([
+        'id' => 'stale0',
+        'base_url' => 'https://www.marshall.edu/archive',
+        'long_url' => 'https://www.marshall.edu/archive',
+        'redirect_count' => 0,
+        'last_redirected_at' => now()->subDays(90),
+        'user_id' => $user->id,
+    ]);
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::urls.index')
+        ->set('search', 'apply1')
+        ->assertSee('apply1')
+        ->assertDontSee('stale0')
+        ->set('search', 'fall2026')
+        ->assertSee('apply1')
+        ->assertDontSee('stale0')
+        ->call('resetFilters')
+        ->assertSet('search', '')
+        ->call('setFilter', 'utm')
+        ->assertSee('apply1')
+        ->assertDontSee('stale0')
+        ->call('setFilter', 'unused')
+        ->assertSee('stale0')
+        ->assertDontSee('apply1')
+        ->call('setFilter', 'active')
+        ->assertSee('apply1')
+        ->assertDontSee('stale0')
+        ->call('setFilter', 'all')
+        ->call('sort', 'redirect_count')
+        ->assertSet('sortBy', 'redirect_count')
+        ->assertSet('sortDirection', 'asc')
+        ->assertSeeInOrder(['stale0', 'apply1']);
+});
+
+test('qr preview and delete confirmation enforce url authorization', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    Url::factory()->create(['id' => 'own123', 'user_id' => $owner->id]);
+
+    $this->actingAs($other);
+
+    Livewire::test('pages::urls.index')
+        ->call('openQrModal', 'own123')
+        ->assertForbidden();
+
+    Livewire::test('pages::urls.index')
+        ->call('confirmDelete', 'own123')
+        ->assertForbidden();
+
+    $this->actingAs($owner);
+
+    Livewire::test('pages::urls.index')
+        ->call('openQrModal', 'own123')
+        ->assertSet('qrPreviewId', 'own123')
+        ->call('confirmDelete', 'own123')
+        ->assertSet('deletingId', 'own123')
+        ->call('deleteConfirmed')
+        ->assertSet('deletingId', null);
+
+    expect(Url::find('own123'))->toBeNull();
+});

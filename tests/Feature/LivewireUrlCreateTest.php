@@ -155,3 +155,22 @@ test('base url is required', function () {
         ->call('store')
         ->assertHasErrors(['form.base_url']);
 });
+
+test('create form reports live domain status and builds preview URL with UTM presets', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user);
+
+    Livewire::test('pages::urls.create')
+        ->assertSee('Shorten a Marshall URL')
+        ->set('form.base_url', 'https://example.com/nope')
+        ->assertSee('Not on allowlist')
+        ->set('form.base_url', 'https://www.marshall.edu/admissions')
+        ->assertSee('Allowed domain')
+        ->call('applyUtmPreset', 'utm_source', 'salesforce')
+        ->call('applyUtmPreset', 'utm_medium', 'email')
+        ->set('form.utm_campaign', 'spring2026')
+        ->assertSet('form.utm_source', 'salesforce')
+        ->assertSet('form.utm_medium', 'email')
+        ->assertSee('https://www.marshall.edu/admissions?utm_source=salesforce&utm_medium=email&utm_campaign=spring2026');
+});
