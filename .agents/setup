@@ -19,13 +19,13 @@ install_system_dependencies() {
         ca-certificates
         curl
         git
-        php8.4-cli
-        php8.4-curl
-        php8.4-intl
-        php8.4-mbstring
-        php8.4-sqlite3
-        php8.4-xml
-        php8.4-zip
+        php8.5-cli
+        php8.5-curl
+        php8.5-intl
+        php8.5-mbstring
+        php8.5-sqlite3
+        php8.5-xml
+        php8.5-zip
         sqlite3
         unzip
     )
@@ -39,19 +39,20 @@ install_system_dependencies() {
 
     if ((${#missing_packages[@]} == 0)); then
         printf '    system packages already installed\n'
-        return
-    fi
+    else
+        if ! apt-cache show php8.5-cli >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl lsb-release
+            curl -fsSL https://packages.sury.org/php/apt.gpg | sudo gpg --dearmor --yes -o /usr/share/keyrings/deb.sury.org-php.gpg
+            printf 'deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ %s main\n' "$(lsb_release -sc)" |
+                sudo tee /etc/apt/sources.list.d/php.list >/dev/null
+        fi
 
-    if ! apt-cache show php8.4-cli >/dev/null 2>&1; then
         sudo apt-get update -qq
-        sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl lsb-release
-        curl -fsSL https://packages.sury.org/php/apt.gpg | sudo gpg --dearmor --yes -o /usr/share/keyrings/deb.sury.org-php.gpg
-        printf 'deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ %s main\n' "$(lsb_release -sc)" |
-            sudo tee /etc/apt/sources.list.d/php.list >/dev/null
+        sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing_packages[@]}"
     fi
 
-    sudo apt-get update -qq
-    sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing_packages[@]}"
+    sudo update-alternatives --set php /usr/bin/php8.5
 }
 
 install_composer() {

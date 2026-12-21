@@ -1,6 +1,10 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-B6yUnmz-.css",
+    "file": "assets/app-CdfzfPGh.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
     "src": "resources/css/app.css",
     "isEntry": true
   }

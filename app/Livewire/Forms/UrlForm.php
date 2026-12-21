@@ -175,18 +175,22 @@ class UrlForm extends Form
             $foregroundColor = new Color(0, 0, 0);
         }
 
-        $qrCode = QrCode::create($url)
-            ->setEncoding(new Encoding('ISO-8859-1'))
-            ->setErrorCorrectionLevel(ErrorCorrectionLevel::High)
-            ->setSize(1080)
-            ->setMargin(36)
-            ->setRoundBlockSizeMode(RoundBlockSizeMode::Margin)
-            ->setForegroundColor($foregroundColor)
-            ->setBackgroundColor(new Color(255, 255, 255));
+        $qrCode = new QrCode(
+            data: $url,
+            encoding: new Encoding('ISO-8859-1'),
+            errorCorrectionLevel: ErrorCorrectionLevel::High,
+            size: 1080,
+            margin: 36,
+            roundBlockSizeMode: RoundBlockSizeMode::Margin,
+            foregroundColor: $foregroundColor,
+            backgroundColor: new Color(255, 255, 255),
+        );
 
-        $qrLogo = Logo::create(storage_path('icons/m_primary.svg'))
-            ->setResizeToWidth(500)
-            ->setResizeToHeight(500);
+        $qrLogo = new Logo(
+            path: storage_path('icons/m_primary.svg'),
+            resizeToWidth: 500,
+            resizeToHeight: 500,
+        );
 
         $result = $writer->write($qrCode, $qrLogo)->getString();
 
